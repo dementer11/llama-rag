@@ -1,0 +1,22 @@
+# secrets
+.env
+
+# runtime data
+data/
+state/
+models/embeddings/
+
+# python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
