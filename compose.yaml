@@ -1,0 +1,58 @@
+services:
+  rag:
+    build: .
+    image: local-rag:latest
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      NVIDIA_VISIBLE_DEVICES: ${RAG_GPU_DEVICE:-all}
+    volumes:
+      - ./data:/srv/rag/data
+      - ./models:/srv/rag/models:ro
+    depends_on:
+      qdrant:
+        condition: service_started
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.5
+    ports:
+      - "6333:6333"
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+
+  vllm:
+    image: vllm/vllm-openai:v0.6.6.post1
+    profiles: ["llm"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/models:ro
+    environment:
+      NVIDIA_VISIBLE_DEVICES: ${VLLM_GPU_DEVICE:-all}
+    command:
+      - --model
+      - /models/qwen2.5-7b-instruct-awq
+      - --served-model-name
+      - Qwen/Qwen2.5-7B-Instruct-AWQ
+      - --gpu-memory-utilization
+      - "0.88"
+      - --max-model-len
+      - "4096"
+      - --dtype
+      - half
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -1,0 +1,2 @@
+"""Local RAG service package."""
+

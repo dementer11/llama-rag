@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Local RAG</title>
+    <link rel="stylesheet" href="/static/styles.css?v=2" />
+  </head>
+  <body>
+    <main class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="mark">R</div>
+          <div>
+            <h1>Local RAG</h1>
+            <p>PDF, Word, PowerPoint</p>
+          </div>
+        </div>
+
+        <section class="upload-panel">
+          <label class="dropzone" for="fileInput">
+            <span class="dropzone-icon">+</span>
+            <strong>Загрузить документы</strong>
+            <small>PDF, DOCX, PPTX, TXT, MD</small>
+          </label>
+          <input id="fileInput" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md" />
+          <button id="uploadButton" class="primary-button">Индексировать</button>
+          <div id="uploadStatus" class="muted"></div>
+        </section>
+
+        <section class="documents-panel">
+          <div class="panel-title">
+            <span>База документов</span>
+            <button id="refreshButton" class="icon-button" title="Обновить">↻</button>
+          </div>
+          <div id="documentsList" class="documents-list"></div>
+        </section>
+      </aside>
+
+      <section class="workspace">
+        <header class="topbar">
+          <div>
+            <h2>Поиск и ответы по локальным документам</h2>
+            <p id="healthLine">Проверка сервиса...</p>
+          </div>
+          <div class="mode-toggle">
+            <label><input id="llmToggle" type="checkbox" checked /> LLM</label>
+          </div>
+        </header>
+
+        <section class="ask-panel">
+          <textarea id="questionInput" rows="4" placeholder="Например: какие требования к установке описаны в документах?"></textarea>
+          <div class="actions-row">
+            <button id="askButton" class="primary-button">Спросить</button>
+            <button id="searchButton" class="secondary-button">Только поиск</button>
+          </div>
+        </section>
+
+        <section class="answer-grid">
+          <article class="answer-card">
+            <div class="panel-title">Ответ</div>
+            <div id="answerBox" class="answer-box">Загрузите документы и задайте вопрос.</div>
+          </article>
+
+          <article class="sources-card">
+            <div class="panel-title">Найденные фрагменты</div>
+            <div id="sourcesList" class="sources-list"></div>
+          </article>
+        </section>
+      </section>
+    </main>
+
+    <script src="/static/app.js?v=2"></script>
+  </body>
+</html>
