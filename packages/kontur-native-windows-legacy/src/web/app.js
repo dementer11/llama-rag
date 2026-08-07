@@ -9,6 +9,7 @@ const state = {
   summaryLoadedFor: null,
   summaryStarting: false,
   renderedRevision: -1,
+  viewMode: "fit",
 };
 
 const terminal = new Set(["done", "failed", "cancelled", "interrupted"]);
@@ -271,6 +272,16 @@ function renderSelectedPage(job) {
   }
 }
 
+function setViewMode(mode) {
+  state.viewMode = mode === "width" ? "width" : "fit";
+  const stage = $("#paper-stage");
+  stage.classList.toggle("view-width", state.viewMode === "width");
+  $("#view-fit").classList.toggle("active", state.viewMode === "fit");
+  $("#view-width").classList.toggle("active", state.viewMode === "width");
+  stage.scrollTop = 0;
+  stage.scrollLeft = 0;
+}
+
 function renderJob(job, force = false) {
   if (!force && job.revision === state.renderedRevision) return;
   state.renderedRevision = job.revision;
@@ -350,6 +361,8 @@ $("#settings-toggle").addEventListener("click", () => {
   $("#settings-toggle span").textContent = panel.hidden ? "＋" : "−";
 });
 $("#new-job").addEventListener("click", newJob);
+$("#view-fit").addEventListener("click", () => setViewMode("fit"));
+$("#view-width").addEventListener("click", () => setViewMode("width"));
 $("#cancel-job").addEventListener("click", async () => {
   if (!state.job) return;
   await fetch(`/api/jobs/${state.job.id}/cancel`, { method: "POST" });
@@ -361,4 +374,5 @@ $("#cancel-summary").addEventListener("click", async () => {
 });
 
 checkSystem();
+setViewMode("fit");
 restoreFromUrl();
