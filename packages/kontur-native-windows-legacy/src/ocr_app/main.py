@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import queue
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -17,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import (
     BASE_SIZE,
     CROP_MODE,
+    DATA_DIR,
     DEFAULT_DPI,
     DEVICE,
     ENGINE_NAME,
@@ -31,6 +33,8 @@ from .config import (
     WEB_DIR,
     ensure_directories,
 )
+from .document_text import SUPPORTED_EXTENSIONS, extract_document_text, supported_formats_label
+from .docx_export import write_docx
 from .engine import engine
 from .jobs import store, utc_now
 from .pdf_pipeline import inspect_pdf, process_job
@@ -92,6 +96,23 @@ def require_job(job_id: str) -> dict:
     if not job:
         raise HTTPException(status_code=404, detail="Задание не найдено")
     return job
+
+
+def require_document_summary_id(job_id: str) -> None:
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        raise HTTPException(status_code=422, detail="Некорректный ID саммари")
+
+
+def public_document_summary(summary: dict) -> dict:
+    result = dict(summary)
+    if result.get("output"):
+        job_id = result["ocr_job_id"]
+        result["output"] = {
+            "pdf": f"/api/document-summaries/{job_id}/download/pdf",
+            "markdown": f"/api/document-summaries/{job_id}/download/markdown",
+            "json": f"/api/document-summaries/{job_id}/download/json",
+        }
+    return result
 
 
 def summary_request(method: str, path: str, payload: dict | None = None) -> dict:
@@ -164,7 +185,119 @@ async def config() -> dict:
         "base_size": BASE_SIZE,
         "image_size": IMAGE_SIZE,
         "crop_mode": CROP_MODE,
+        "summary_formats": sorted(extension.removeprefix(".") for extension in SUPPORTED_EXTENSIONS),
     }
+
+
+@app.post("/api/document-summaries", status_code=202)
+async def create_document_summary(file: UploadFile = File(...)) -> dict:
+    filename = Path(file.filename or "").name
+    suffix = Path(filename).suffix.lower()
+    if not filename or suffix not in SUPPORTED_EXTENSIONS:
+        raise HTTPException(
+            status_code=415,
+            detail=f"Поддерживаются: {supported_formats_label()}",
+        )
+    job_id = uuid.uuid4().hex
+    job_dir = DATA_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=False)
+    destination = job_dir / f"source{suffix}"
+    max_bytes = MAX_UPLOAD_MB * 1024 * 1024
+    size = 0
+    try:
+        with destination.open("wb") as target:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > max_bytes:
+                    raise HTTPException(
+                        status_code=413, detail=f"Файл больше лимита {MAX_UPLOAD_MB} МБ"
+                    )
+                target.write(chunk)
+        text = await asyncio.to_thread(extract_document_text, destination)
+        (job_dir / "result.md").write_text(text, encoding="utf-8")
+        summary = await asyncio.to_thread(
+            summary_request,
+            "POST",
+            "/api/summaries",
+            {"ocr_job_id": job_id, "filename": filename},
+        )
+        return public_document_summary(summary)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        await file.close()
+
+
+@app.get("/api/document-summaries/{job_id}")
+async def get_document_summary(job_id: str) -> dict:
+    require_document_summary_id(job_id)
+    summary = await asyncio.to_thread(summary_request, "GET", f"/api/summaries/{job_id}")
+    return public_document_summary(summary)
+
+
+@app.post("/api/document-summaries/{job_id}/cancel")
+async def cancel_document_summary(job_id: str) -> dict:
+    require_document_summary_id(job_id)
+    summary = await asyncio.to_thread(
+        summary_request, "POST", f"/api/summaries/{job_id}/cancel"
+    )
+    return public_document_summary(summary)
+
+
+@app.get("/api/document-summaries/{job_id}/events")
+async def document_summary_events(job_id: str, request: Request) -> StreamingResponse:
+    require_document_summary_id(job_id)
+
+    async def stream():
+        last_revision = -1
+        while True:
+            if await request.is_disconnected():
+                return
+            try:
+                summary = await asyncio.to_thread(
+                    summary_request, "GET", f"/api/summaries/{job_id}"
+                )
+            except HTTPException as exc:
+                payload = json.dumps(
+                    {"status": "failed", "error": exc.detail}, ensure_ascii=False
+                )
+                yield f"event: summary\ndata: {payload}\n\n"
+                return
+            revision = int(summary.get("revision", 0))
+            if revision != last_revision:
+                payload = json.dumps(public_document_summary(summary), ensure_ascii=False)
+                yield f"event: summary\ndata: {payload}\n\n"
+                last_revision = revision
+            else:
+                yield ": keep-alive\n\n"
+            if summary.get("status") in {"done", "failed", "cancelled", "interrupted"}:
+                return
+            await asyncio.sleep(0.7)
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.get("/api/document-summaries/{job_id}/download/{kind}")
+async def download_document_summary(job_id: str, kind: str) -> FileResponse:
+    require_document_summary_id(job_id)
+    summary = await asyncio.to_thread(summary_request, "GET", f"/api/summaries/{job_id}")
+    filename = Path(summary.get("filename") or "document").name
+    files = {
+        "pdf": ("summary.pdf", "application/pdf", f"SUMMARY-{Path(filename).stem}.pdf"),
+        "markdown": ("summary.md", "text/markdown", f"SUMMARY-{Path(filename).stem}.md"),
+        "json": ("summary.json", "application/json", f"SUMMARY-{Path(filename).stem}.json"),
+    }
+    if kind not in files:
+        raise HTTPException(status_code=404, detail="Формат не найден")
+    stored, media_type, download_name = files[kind]
+    path = DATA_DIR / job_id / "summary" / stored
+    if not path.is_file():
+        raise HTTPException(status_code=409, detail="Саммари ещё не готово")
+    return FileResponse(path, media_type=media_type, filename=download_name)
 
 
 @app.get("/api/jobs")
@@ -422,12 +555,28 @@ async def download(job_id: str, kind: str) -> FileResponse:
         "pdf": ("result.pdf", "application/pdf", f"OCR-{job['filename']}"),
         "markdown": ("result.md", "text/markdown", f"{Path(job['filename']).stem}.md"),
         "json": ("result.json", "application/json", f"{Path(job['filename']).stem}.json"),
+        "docx": (
+            "result.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            f"OCR-{Path(job['filename']).stem}.docx",
+        ),
     }
     if kind not in files:
         raise HTTPException(status_code=404, detail="Формат не найден")
     stored, media_type, download_name = files[kind]
+    path = store.directory(job_id) / stored
+    if kind == "docx" and not path.is_file():
+        markdown_path = store.directory(job_id) / "result.md"
+        if not markdown_path.is_file():
+            raise HTTPException(status_code=404, detail="Распознанный текст не найден")
+        await asyncio.to_thread(
+            write_docx,
+            markdown_path.read_text(encoding="utf-8"),
+            path,
+            Path(job["filename"]).stem,
+        )
     return FileResponse(
-        store.directory(job_id) / stored,
+        path,
         media_type=media_type,
         filename=download_name,
     )

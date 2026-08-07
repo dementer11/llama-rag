@@ -266,7 +266,7 @@ def run_stack(profile: str) -> None:
                     "uvicorn",
                     "ocr_app.main:app",
                     "--host",
-                    "127.0.0.1",
+                    "0.0.0.0",
                     "--port",
                     "8080",
                     "--workers",

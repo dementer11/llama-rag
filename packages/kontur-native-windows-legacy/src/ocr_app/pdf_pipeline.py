@@ -12,6 +12,7 @@ import fitz
 from PIL import Image, ImageDraw, ImageFont
 
 from .config import DEFAULT_DPI
+from .docx_export import write_docx
 from .engine import OCRResult, engine
 from .jobs import store, utc_now
 
@@ -140,6 +141,7 @@ def process_job(job_id: str) -> None:
     output_path = job_dir / "result.pdf"
     markdown_path = job_dir / "result.md"
     json_path = job_dir / "result.json"
+    docx_path = job_dir / "result.docx"
     dpi = int(job.get("settings", {}).get("dpi", DEFAULT_DPI))
     orientation = bool(job.get("settings", {}).get("orientation", False))
     unwarping = bool(job.get("settings", {}).get("unwarping", False))
@@ -231,7 +233,9 @@ def process_job(job_id: str) -> None:
         document.set_metadata(metadata)
         document.save(output_path, garbage=3, deflate=True)
         document.close()
-        markdown_path.write_text("\n\n---\n\n".join(markdown_pages), encoding="utf-8")
+        markdown = "\n\n---\n\n".join(markdown_pages)
+        markdown_path.write_text(markdown, encoding="utf-8")
+        write_docx(markdown, docx_path, Path(job["filename"]).stem)
         json_path.write_text(
             json.dumps({"pages": all_results}, ensure_ascii=False, indent=2), encoding="utf-8"
         )
@@ -246,6 +250,7 @@ def process_job(job_id: str) -> None:
                 "pdf": f"/api/jobs/{job_id}/download/pdf",
                 "markdown": f"/api/jobs/{job_id}/download/markdown",
                 "json": f"/api/jobs/{job_id}/download/json",
+                "docx": f"/api/jobs/{job_id}/download/docx",
             },
             font_embedded=bool(font_path),
         )

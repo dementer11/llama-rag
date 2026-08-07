@@ -10,9 +10,16 @@ const state = {
   summaryStarting: false,
   renderedRevision: -1,
   viewMode: "fit",
+  serviceMode: "ocr",
+  documentSummary: null,
+  documentSummaryEvents: null,
 };
 
 const terminal = new Set(["done", "failed", "cancelled", "interrupted"]);
+const documentSummaryExtensions = new Set([
+  "pdf", "docx", "xlsx", "pptx", "odt", "rtf", "txt", "md", "csv", "tsv",
+  "json", "xml", "html", "htm", "log", "eml",
+]);
 
 function toast(message) {
   const element = $("#toast");
@@ -66,17 +73,43 @@ function setUploading(filename) {
   $("#choose-file").innerHTML = "ПОДГОТОВКА… <span>•••</span>";
 }
 
+function setServiceMode(mode) {
+  state.serviceMode = mode === "summary" ? "summary" : "ocr";
+  const summaryMode = state.serviceMode === "summary";
+  $("#mode-ocr").classList.toggle("active", !summaryMode);
+  $("#mode-summary").classList.toggle("active", summaryMode);
+  $("#mode-ocr").setAttribute("aria-selected", String(!summaryMode));
+  $("#mode-summary").setAttribute("aria-selected", String(summaryMode));
+  $("#file-input").accept = summaryMode
+    ? ".pdf,.docx,.xlsx,.pptx,.odt,.rtf,.txt,.md,.csv,.tsv,.json,.xml,.html,.htm,.log,.eml"
+    : "application/pdf,.pdf";
+  $("#dropzone").setAttribute("aria-label", summaryMode ? "Загрузить документ для саммари" : "Загрузить PDF для OCR");
+  $("#settings-toggle").hidden = summaryMode;
+  $("#settings-panel").hidden = true;
+  $("#landing").classList.toggle("summary-mode", summaryMode);
+  $("#hero-title").innerHTML = summaryMode
+    ? "Документ,<br /><em>коротко.</em>"
+    : "PDF, который<br /><em>можно найти.</em>";
+  $("#hero-lede").textContent = summaryMode
+    ? "Загрузите документ с текстом — Qwen подготовит структурированное саммари без запуска OCR. Всё остаётся внутри контура."
+    : "Распознавание сложных документов на вашей видеокарте. Ни одного байта за пределами закрытого контура.";
+  resetUploader();
+}
+
 function resetUploader() {
   const card = $("#dropzone");
   card.classList.remove("drag");
-  $(".drop-title").textContent = "Перетащите PDF сюда";
-  $(".drop-subtitle").textContent = "или выберите файл с компьютера";
+  const summaryMode = state.serviceMode === "summary";
+  $(".drop-title").textContent = summaryMode ? "Перетащите документ сюда" : "Перетащите PDF сюда";
+  $(".drop-subtitle").textContent = summaryMode
+    ? "PDF · DOCX · XLSX · PPTX · ODT · RTF · TXT и другие"
+    : "или выберите файл с компьютера";
   $("#choose-file").disabled = false;
   $("#choose-file").innerHTML = "ВЫБРАТЬ ДОКУМЕНТ <span>↗</span>";
   $("#file-input").value = "";
 }
 
-async function upload(file) {
+async function uploadOcr(file) {
   if (!file || (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf")) {
     toast("Выберите PDF-файл");
     return;
@@ -100,6 +133,32 @@ async function upload(file) {
     toast(error.message || "Не удалось загрузить документ");
     resetUploader();
   }
+}
+
+async function uploadDocumentSummary(file) {
+  const extension = file && file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+  if (!file || !documentSummaryExtensions.has(extension)) {
+    toast("Поддерживаются PDF, DOCX, XLSX, PPTX, ODT, RTF и текстовые файлы");
+    return;
+  }
+  setUploading(file.name);
+  const form = new FormData();
+  form.append("file", file);
+  try {
+    const response = await fetch("/api/document-summaries", { method: "POST", body: form });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.detail || `Ошибка ${response.status}`);
+    }
+    openDocumentSummary(await response.json());
+  } catch (error) {
+    toast(error.message || "Не удалось запустить саммари");
+    resetUploader();
+  }
+}
+
+function upload(file) {
+  return state.serviceMode === "summary" ? uploadDocumentSummary(file) : uploadOcr(file);
 }
 
 function openJob(job) {
@@ -194,6 +253,49 @@ function renderSummary(summary) {
     $("#summary-detail").textContent = `${summary.processing_seconds} сек. · полностью локально`;
   }
   card.classList.toggle("failed", ["failed", "cancelled", "interrupted"].includes(summary.status));
+}
+
+function openDocumentSummary(summary) {
+  state.documentSummary = summary;
+  $("#landing").hidden = true;
+  $("#workspace").hidden = true;
+  $("#document-summary-workspace").hidden = false;
+  $("#document-summary-name").textContent = summary.filename || "Документ";
+  window.history.replaceState({}, "", `/?summary=${summary.ocr_job_id}`);
+  renderDocumentSummary(summary);
+  if (!summaryTerminal.has(summary.status)) subscribeDocumentSummary(summary.ocr_job_id);
+}
+
+function renderDocumentSummary(summary) {
+  state.documentSummary = summary;
+  const progress = Number(summary.progress || 0);
+  $("#document-summary-progress").textContent = Math.round(progress);
+  $("#document-summary-bar").style.width = `${progress}%`;
+  $("#document-summary-stage").textContent = summary.stage || "Обработка документа";
+  const chunkInfo = summary.chunks_total ? ` · фрагменты ${summary.chunks_done}/${summary.chunks_total}` : "";
+  $("#document-summary-detail").textContent = summary.error || `Qwen3.5-4B Q5_K_M · T4 vGPU${chunkInfo}`;
+  $("#document-summary-name").textContent = summary.filename || "Документ";
+  const done = summary.status === "done";
+  $("#document-summary-actions").hidden = !done;
+  $("#cancel-document-summary").hidden = summaryTerminal.has(summary.status);
+  $("#document-summary-card").classList.toggle("failed", ["failed", "cancelled", "interrupted"].includes(summary.status));
+  if (done) {
+    $("#download-document-summary-pdf").href = summary.output.pdf;
+    $("#download-document-summary-md").href = summary.output.markdown;
+    $("#download-document-summary-json").href = summary.output.json;
+    $("#document-summary-detail").textContent = `${summary.processing_seconds} сек. · полностью локально`;
+  }
+}
+
+function subscribeDocumentSummary(jobId) {
+  if (state.documentSummaryEvents) state.documentSummaryEvents.close();
+  const events = new EventSource(`/api/document-summaries/${jobId}/events`);
+  state.documentSummaryEvents = events;
+  events.addEventListener("summary", (event) => {
+    const summary = JSON.parse(event.data);
+    renderDocumentSummary(summary);
+    if (summaryTerminal.has(summary.status)) events.close();
+  });
 }
 
 function subscribe(jobId) {
@@ -308,6 +410,7 @@ function renderJob(job, force = false) {
     $("#download-pdf").href = job.output.pdf;
     $("#download-md").href = job.output.markdown;
     $("#download-json").href = job.output.json;
+    $("#download-docx").href = job.output.docx || `/api/jobs/${job.id}/download/docx`;
     $("#result-stats").textContent = `${job.page_count} стр. · ${formatBytes(job.size)} · ${job.processing_seconds} сек. · текстовый слой ${job.font_embedded ? "с Unicode-шрифтом" : "добавлен"}`;
     restoreOrStartSummary(job.id, Boolean(job.settings && job.settings.summary));
   }
@@ -331,7 +434,25 @@ function newJob() {
   resetUploader();
 }
 
+function newDocumentSummary() {
+  if (state.documentSummaryEvents) state.documentSummaryEvents.close();
+  state.documentSummary = null;
+  $("#document-summary-workspace").hidden = true;
+  $("#document-summary-actions").hidden = true;
+  $("#landing").hidden = false;
+  window.history.replaceState({}, "", "/");
+  setServiceMode("summary");
+}
+
 async function restoreFromUrl() {
+  const summaryId = new URLSearchParams(location.search).get("summary");
+  if (summaryId) {
+    try {
+      const response = await fetch(`/api/document-summaries/${summaryId}`);
+      if (response.ok) openDocumentSummary(await response.json());
+    } catch { /* landing remains usable */ }
+    return;
+  }
   const jobId = new URLSearchParams(location.search).get("job");
   if (!jobId) return;
   try {
@@ -361,6 +482,9 @@ $("#settings-toggle").addEventListener("click", () => {
   $("#settings-toggle span").textContent = panel.hidden ? "＋" : "−";
 });
 $("#new-job").addEventListener("click", newJob);
+$("#new-document-summary").addEventListener("click", newDocumentSummary);
+$("#mode-ocr").addEventListener("click", () => setServiceMode("ocr"));
+$("#mode-summary").addEventListener("click", () => setServiceMode("summary"));
 $("#view-fit").addEventListener("click", () => setViewMode("fit"));
 $("#view-width").addEventListener("click", () => setViewMode("width"));
 $("#cancel-job").addEventListener("click", async () => {
@@ -372,7 +496,12 @@ $("#cancel-summary").addEventListener("click", async () => {
   if (!state.job) return;
   await fetch(`/api/jobs/${state.job.id}/summary/cancel`, { method: "POST" });
 });
+$("#cancel-document-summary").addEventListener("click", async () => {
+  if (!state.documentSummary) return;
+  await fetch(`/api/document-summaries/${state.documentSummary.ocr_job_id}/cancel`, { method: "POST" });
+});
 
 checkSystem();
 setViewMode("fit");
+setServiceMode("ocr");
 restoreFromUrl();
