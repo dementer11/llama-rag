@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#10100f" />
     <meta name="description" content="Автономное распознавание PDF с PaddleOCR-VL 1.6 и локальное саммари" />
     <title>Контур OCR — PDF в поисковый PDF</title>
-    <link rel="stylesheet" href="/assets/styles.css?v=1.2.0" />
+    <link rel="stylesheet" href="/assets/styles.css?v=1.2.1" />
   </head>
   <body>
     <div class="noise" aria-hidden="true"></div>
@@ -104,8 +104,8 @@
             <div class="stage-toolbar">
               <span id="page-label">СТРАНИЦА —</span>
               <div class="view-controls" aria-label="Масштаб страницы">
-                <button class="active" id="view-fit" type="button">ВПИСАТЬ</button>
-                <button id="view-width" type="button">ПО ШИРИНЕ</button>
+                <button class="active" id="view-fit" type="button" title="Показать страницу целиком">ВПИСАТЬ</button>
+                <button id="view-width" type="button" title="Крупный просмотр с прокруткой">ПО ШИРИНЕ</button>
               </div>
               <span class="live-badge"><i></i> LIVE</span>
             </div>
@@ -184,6 +184,6 @@
     </footer>
 
     <div class="toast" id="toast" hidden></div>
-    <script src="/assets/app.js?v=1.2.0" defer></script>
+    <script src="/assets/app.js?v=1.2.1" defer></script>
   </body>
 </html>

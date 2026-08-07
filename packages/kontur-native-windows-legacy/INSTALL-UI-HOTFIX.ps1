@@ -1,9 +1,9 @@
 $ErrorActionPreference = "Stop"
 $Kit = $PSScriptRoot
-$Archive = Join-Path $Kit "web-ui-hotfix-v1.2.0.zip"
+$Archive = Join-Path $Kit "web-ui-hotfix-v1.2.1.zip"
 $HashFile = Join-Path $Kit "UI-HOTFIX.SHA256"
 $Target = "C:\ProgramData\KonturNativeOCR\app\web"
-$Backup = "C:\ProgramData\KonturNativeOCRData\ui-backup-v1.1"
+$Backup = "C:\ProgramData\KonturNativeOCRData\ui-backup-before-v1.2.1"
 
 function Fail([string]$Message) {
     Write-Host "ERROR: $Message" -ForegroundColor Red
@@ -31,7 +31,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $Target "index.html"))) {
 }
 if (-not (Test-Path -LiteralPath $Archive) -or
     -not (Test-Path -LiteralPath $HashFile)) {
-    Fail "web-ui-hotfix-v1.2.0.zip or UI-HOTFIX.SHA256 is missing."
+    Fail "web-ui-hotfix-v1.2.1.zip or UI-HOTFIX.SHA256 is missing."
 }
 
 $expected = ((Get-Content -LiteralPath $HashFile -Raw).Trim() -split '\s+')[0]
@@ -46,7 +46,7 @@ Copy-Item -LiteralPath (Join-Path $Target "index.html"), `
     -Destination $Backup -Force
 Expand-Archive -LiteralPath $Archive -DestinationPath $Target -Force
 
-Write-Host "UI hotfix v1.2.0 installed." -ForegroundColor Green
+Write-Host "UI hotfix v1.2.1 installed." -ForegroundColor Green
 Write-Host "OCR services were not restarted; the active job was not interrupted."
 Write-Host "Return to the browser and press Ctrl+F5."
 Write-Host "Press Enter to close."
