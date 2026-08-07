@@ -8,6 +8,7 @@
 - Vulkan с автоматическим CPU fallback для Qwen;
 - полностью офлайн, без Docker, WSL и системного Python;
 - повторно использует проверенные модели из старого комплекта v2.1.0;
+- содержит дополнительный модельный fallback для наборов с пустой `images`;
 - четыре Release assets меньше лимита GitHub 2 ГиБ.
 
 Проверено на Windows: полный OCR-проход, searchable PDF, summary PDF, Vulkan,

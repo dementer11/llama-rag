@@ -8,6 +8,8 @@ $ErrorActionPreference = "Stop"
 $Kit = $PSScriptRoot
 $Archive = Join-Path $Kit "native-runtime-lite.tar"
 $HashFile = Join-Path $Kit "NATIVE-LITE-RUNTIME.SHA256"
+$ModelsArchive = Join-Path $Kit "native-models.tar"
+$ModelsHashFile = Join-Path $Kit "NATIVE-MODELS.SHA256"
 $Target = "C:\ProgramData\KonturNativeOCR"
 $Data = "C:\ProgramData\KonturNativeOCRData"
 $TaskName = "Kontur Native OCR"
@@ -59,6 +61,37 @@ function Join-RuntimeParts {
     return $assembled
 }
 
+function Join-ModelParts {
+    if (Test-Path -LiteralPath $ModelsArchive) {
+        return $ModelsArchive
+    }
+    $parts = @(Get-ChildItem -LiteralPath $Kit -Filter "native-models.tar.part-*" |
+        Sort-Object Name)
+    if ($parts.Count -eq 0) {
+        Fail "Old model images are missing and native-models.tar.part-* files were not found."
+    }
+    $cache = Join-Path $Data "install-cache"
+    New-Item -ItemType Directory -Force -Path $cache | Out-Null
+    $assembled = Join-Path $cache "native-models.tar"
+    Write-Host "Joining $($parts.Count) model parts..."
+    $output = [IO.File]::Open(
+        $assembled,
+        [IO.FileMode]::Create,
+        [IO.FileAccess]::Write,
+        [IO.FileShare]::None
+    )
+    try {
+        foreach ($part in $parts) {
+            Write-Host "  $($part.Name)"
+            $input = [IO.File]::OpenRead($part.FullName)
+            try { $input.CopyTo($output) } finally { $input.Dispose() }
+        }
+    } finally {
+        $output.Dispose()
+    }
+    return $assembled
+}
+
 function Verify-FileHash([string]$Path, [string]$Expected, [string]$Label) {
     Write-Host "Verifying $Label..."
     $actualHash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -67,12 +100,41 @@ function Verify-FileHash([string]$Path, [string]$Expected, [string]$Label) {
     }
 }
 
-function Extract-ModelsFromOldKit {
-    if (-not (Test-Path -LiteralPath $PaddleImage)) {
-        Fail "Old OCR image is missing: images\paddleocr-vl-web-1.1.0.tar"
+function Verify-ExtractedModels {
+    $qwenDirectory = Join-Path $Target "models\Qwen3.5-4B-GGUF"
+    Verify-FileHash (Join-Path $Target "models\PaddleOCR-VL-1.6\model.safetensors") `
+        "85a479d506a11e724e7285d395c551be69f41dbc16b6342d3cacfb189aed71db" `
+        "PaddleOCR-VL-1.6 model"
+    Verify-FileHash (Join-Path $Target "models\PP-DocLayoutV3_safetensors\model.safetensors") `
+        "5ea422c6cc5fe759a47e1357c35639b58173508e025a3131cbe4b6ac59e2b85e" `
+        "PP-DocLayoutV3 model"
+    Verify-FileHash (Join-Path $qwenDirectory "Qwen_Qwen3.5-4B-Q5_K_M.gguf") `
+        "21c4643259ce62ffd979848e5819ce03823fd9e9902279ab54cc0d572d83d33e" `
+        "Qwen3.5-4B model"
+}
+
+function Extract-ModelsFromPackage {
+    if (-not (Test-Path -LiteralPath $ModelsHashFile)) {
+        Fail "NATIVE-MODELS.SHA256 is missing. Download the supplemental model files from the Release."
     }
-    if (-not (Test-Path -LiteralPath $QwenImage)) {
-        Fail "Old Qwen image is missing: images\pdf-summary-llm-qwen35-2.1.0.tar"
+    $archivePath = Join-ModelParts
+    $expectedHash = ((Get-Content -LiteralPath $ModelsHashFile -Raw).Trim() -split '\s+')[0]
+    Verify-FileHash $archivePath $expectedHash "supplemental model archive"
+    Write-Host "Extracting models from the supplemental package..."
+    & tar.exe -xf $archivePath -C $Target
+    if ($LASTEXITCODE -ne 0) { Fail "Could not extract the supplemental model package." }
+    Verify-ExtractedModels
+    if ($archivePath.StartsWith((Join-Path $Data "install-cache"), [StringComparison]::OrdinalIgnoreCase)) {
+        Remove-Item -LiteralPath $archivePath -Force
+    }
+}
+
+function Extract-ModelsFromOldKit {
+    if (-not (Test-Path -LiteralPath $PaddleImage) -or
+        -not (Test-Path -LiteralPath $QwenImage)) {
+        Write-Warning "Original Docker model images are incomplete; using supplemental model package."
+        Extract-ModelsFromPackage
+        return
     }
     Verify-FileHash $PaddleImage $PaddleImageHash "old PaddleOCR image"
     Verify-FileHash $QwenImage $QwenImageHash "old Qwen image"
@@ -108,15 +170,7 @@ function Extract-ModelsFromOldKit {
     Move-Item -LiteralPath (Join-Path $Target "models\Qwen_Qwen3.5-4B-Q5_K_M.gguf") `
         -Destination (Join-Path $qwenDirectory "Qwen_Qwen3.5-4B-Q5_K_M.gguf") -Force
 
-    Verify-FileHash (Join-Path $Target "models\PaddleOCR-VL-1.6\model.safetensors") `
-        "85a479d506a11e724e7285d395c551be69f41dbc16b6342d3cacfb189aed71db" `
-        "PaddleOCR-VL-1.6 model"
-    Verify-FileHash (Join-Path $Target "models\PP-DocLayoutV3_safetensors\model.safetensors") `
-        "5ea422c6cc5fe759a47e1357c35639b58173508e025a3131cbe4b6ac59e2b85e" `
-        "PP-DocLayoutV3 model"
-    Verify-FileHash (Join-Path $qwenDirectory "Qwen_Qwen3.5-4B-Q5_K_M.gguf") `
-        "21c4643259ce62ffd979848e5819ce03823fd9e9902279ab54cc0d572d83d33e" `
-        "Qwen3.5-4B model"
+    Verify-ExtractedModels
     Remove-Item -LiteralPath $extractRoot -Recurse -Force
 }
 
@@ -194,6 +248,9 @@ Write-Host "Extracting native runtime..."
 & tar.exe -xf $Archive -C $Target
 if ($LASTEXITCODE -ne 0) {
     Fail "Could not extract native-runtime.tar."
+}
+if ($Archive.StartsWith((Join-Path $Data "install-cache"), [StringComparison]::OrdinalIgnoreCase)) {
+    Remove-Item -LiteralPath $Archive -Force
 }
 Extract-ModelsFromOldKit
 Set-Content -LiteralPath (Join-Path $Target "profile.txt") -Value $Profile -Encoding ASCII
