@@ -1,0 +1,15 @@
+# Kontur Native Windows Legacy v1.0.0
+
+Отдельный нативный профиль для Windows 10 и NVIDIA GRID 461.09.
+
+- PaddleOCR-VL-1.6 OCR и searchable PDF;
+- Qwen3.5-4B Q5_K_M для PDF summary;
+- два режима установки: GPU и SAFE;
+- Vulkan с автоматическим CPU fallback для Qwen;
+- полностью офлайн, без Docker, WSL и системного Python;
+- повторно использует проверенные модели из старого комплекта v2.1.0;
+- четыре Release assets меньше лимита GitHub 2 ГиБ.
+
+Проверено на Windows: полный OCR-проход, searchable PDF, summary PDF, Vulkan,
+CPU fallback и восстановление моделей из старых Docker-образов с совпадением
+SHA-256.

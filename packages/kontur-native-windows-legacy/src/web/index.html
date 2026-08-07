@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#10100f" />
+    <meta name="description" content="Автономное распознавание PDF с PaddleOCR-VL 1.6 и локальное саммари" />
+    <title>Контур OCR — PDF в поисковый PDF</title>
+    <link rel="stylesheet" href="/assets/styles.css?v=1.1.1" />
+  </head>
+  <body>
+    <div class="noise" aria-hidden="true"></div>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Контур OCR — главная">
+        <span class="brand-mark"><i></i><i></i><i></i></span>
+        <span>КОНТУР <b>OCR</b></span>
+      </a>
+      <div class="system-state" id="system-state">
+        <span class="pulse"></span>
+        <span id="system-label">Проверка системы</span>
+      </div>
+      <div class="top-meta">
+        <span>ВНУТРИ КОНТУРА</span>
+        <span>2 × TESLA T4 · 8 GB</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="landing" id="landing">
+        <div class="hero-copy">
+          <div class="eyebrow"><span>01</span> ДОКУМЕНТ → ДАННЫЕ</div>
+          <h1>PDF, который<br /><em>можно найти.</em></h1>
+          <p class="lede">
+            Распознавание сложных документов на вашей видеокарте.
+            Ни одного байта за пределами закрытого контура.
+          </p>
+          <div class="spec-row">
+            <div><strong>0.9B</strong><span>PaddleOCR-VL 1.6</span></div>
+            <div><strong>9B</strong><span>Qwen3.5 Summary</span></div>
+            <div><strong>0</strong><span>внешних API</span></div>
+          </div>
+        </div>
+
+        <div class="upload-card" id="dropzone" tabindex="0" role="button" aria-label="Загрузить PDF">
+          <input id="file-input" type="file" accept="application/pdf,.pdf" hidden />
+          <div class="drop-corners" aria-hidden="true"></div>
+          <div class="upload-icon" aria-hidden="true">
+            <span class="paper"></span><span class="scan-line"></span>
+          </div>
+          <p class="drop-title">Перетащите PDF сюда</p>
+          <p class="drop-subtitle">или выберите файл с компьютера</p>
+          <button class="primary" id="choose-file" type="button">ВЫБРАТЬ ДОКУМЕНТ <span>↗</span></button>
+          <p class="privacy"><span>◆</span> файл обрабатывается только локально</p>
+        </div>
+
+        <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false">
+          ПАРАМЕТРЫ ОБРАБОТКИ <span>＋</span>
+        </button>
+        <div class="settings-panel" id="settings-panel" hidden>
+          <label>
+            <span>Разрешение</span>
+            <select id="dpi">
+              <option value="120">120 DPI · быстрее</option>
+              <option value="144" selected>144 DPI · T4 8 GB</option>
+              <option value="168">168 DPI · точнее</option>
+              <option value="200">200 DPI · максимум</option>
+            </select>
+          </label>
+          <label class="switch-row">
+            <span>Сделать PDF-саммари<small>автоматически после OCR</small></span>
+            <input id="make-summary" type="checkbox" checked /><i></i>
+          </label>
+          <p class="privacy"><span>◆</span> T4-профиль: FP16, одна страница за проход</p>
+        </div>
+      </section>
+
+      <section class="workspace" id="workspace" hidden>
+        <div class="job-head">
+          <div>
+            <div class="eyebrow"><span id="job-index">LIVE</span> ОБРАБОТКА ДОКУМЕНТА</div>
+            <h2 id="job-name">document.pdf</h2>
+          </div>
+          <div class="job-actions">
+            <button class="ghost" id="cancel-job" type="button">ОТМЕНИТЬ</button>
+            <button class="ghost" id="new-job" type="button">НОВЫЙ PDF</button>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-copy">
+            <span id="stage">Подготовка…</span>
+            <span><b id="progress-value">0</b>%</span>
+          </div>
+          <div class="progress-track"><i id="progress-bar"></i></div>
+        </div>
+
+        <div class="work-grid">
+          <aside class="page-rail">
+            <p class="rail-label">СТРАНИЦЫ</p>
+            <div class="page-list" id="page-list"></div>
+          </aside>
+
+          <section class="document-stage" aria-label="Предпросмотр страницы">
+            <div class="stage-toolbar">
+              <span id="page-label">СТРАНИЦА —</span>
+              <span class="live-badge"><i></i> LIVE</span>
+            </div>
+            <div class="paper-stage" id="paper-stage">
+              <div class="scan-beam" id="scan-beam"></div>
+              <div class="page-placeholder" id="page-placeholder">
+                <span></span><p>Подготавливаем страницу</p>
+              </div>
+              <img id="page-image" alt="Обрабатываемая страница PDF" hidden />
+            </div>
+          </section>
+
+          <aside class="recognition-panel">
+            <div class="recognition-head">
+              <div>
+                <span class="tiny">РАСПОЗНАННЫЙ КОНТЕНТ</span>
+                <strong id="block-count">0 блоков</strong>
+              </div>
+              <span class="model-tag">VL 1.6</span>
+            </div>
+            <div class="recognized-text" id="recognized-text">
+              <div class="text-skeleton"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="legend">
+              <span><i class="green"></i>текст</span>
+              <span><i class="blue"></i>таблица</span>
+              <span><i class="purple"></i>формула</span>
+              <span><i class="orange"></i>заголовок</span>
+            </div>
+          </aside>
+        </div>
+
+        <div class="result-card" id="result-card" hidden>
+          <div class="result-icon">✓</div>
+          <div>
+            <span>ОБРАБОТКА ЗАВЕРШЕНА</span>
+            <h3>OCR-версия PDF готова</h3>
+            <p id="result-stats">Текстовый слой добавлен ко всем страницам.</p>
+          </div>
+          <div class="result-actions">
+            <a class="primary" id="download-pdf" href="#">СКАЧАТЬ PDF <span>↓</span></a>
+            <a class="secondary" id="download-md" href="#">MARKDOWN</a>
+            <a class="secondary" id="download-json" href="#">JSON</a>
+            <button class="secondary" id="start-summary" type="button">СДЕЛАТЬ САММАРИ</button>
+          </div>
+        </div>
+
+        <div class="summary-card" id="summary-card" hidden>
+          <div class="summary-head">
+            <div>
+              <span>PDF SUMMARY · GPU 1</span>
+              <h3 id="summary-stage">Подготовка саммари</h3>
+            </div>
+            <b><span id="summary-progress">0</span>%</b>
+          </div>
+          <div class="summary-track"><i id="summary-bar"></i></div>
+          <p id="summary-detail">Qwen3.5-4B Q5_K_M анализирует распознанный текст локально.</p>
+          <div class="summary-actions" id="summary-actions" hidden>
+            <a class="primary" id="download-summary-pdf" href="#">САММАРИ PDF <span>↓</span></a>
+            <a class="secondary" id="download-summary-md" href="#">MARKDOWN</a>
+            <a class="secondary" id="download-summary-json" href="#">JSON</a>
+          </div>
+          <button class="ghost" id="cancel-summary" type="button">ОТМЕНИТЬ САММАРИ</button>
+        </div>
+
+        <div class="error-card" id="error-card" hidden role="alert">
+          <span>!</span><div><b>Обработка остановлена</b><p id="error-text"></p></div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>PADDLEOCR-VL 1.6 + QWEN3.5-9B</span>
+      <span>АВТОНОМНЫЙ РЕЖИМ · ДАННЫЕ НЕ ПОКИДАЮТ СЕРВЕР</span>
+      <span id="footer-version">API 1.0</span>
+    </footer>
+
+    <div class="toast" id="toast" hidden></div>
+    <script src="/assets/app.js?v=1.1.0" defer></script>
+  </body>
+</html>

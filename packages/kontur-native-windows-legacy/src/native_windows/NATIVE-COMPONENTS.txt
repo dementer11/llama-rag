@@ -1,0 +1,25 @@
+Kontur Native OCR + PDF Summary 1.0.0
+
+Runtime:
+- Python 3.10.11 embeddable x64
+  SHA256 608619f8619075629c9c69f361352a0da6ed7e62f83a0e19c63e0ea32eb7629d
+- PyTorch 2.7.1+cu118 (Windows x64)
+- Transformers 5.10.4
+- PaddleOCR 3.6.0
+- llama.cpp b10299, Vulkan and CPU Windows x64 builds
+- Microsoft Visual C++ 2015-2022 Redistributable x64
+  SHA256 cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b
+
+Models:
+- Models are not duplicated in the lightweight release. The installer extracts
+  and verifies them from the original v2.1.0 Docker image archives.
+- PaddleOCR-VL-1.6/model.safetensors
+  SHA256 85a479d506a11e724e7285d395c551be69f41dbc16b6342d3cacfb189aed71db
+- PP-DocLayoutV3_safetensors/model.safetensors
+  SHA256 5ea422c6cc5fe759a47e1357c35639b58173508e025a3131cbe4b6ac59e2b85e
+- Qwen3.5-4B-GGUF/Qwen_Qwen3.5-4B-Q5_K_M.gguf
+  SHA256 21c4643259ce62ffd979848e5819ce03823fd9e9902279ab54cc0d572d83d33e
+
+llama.cpp release archives used during the online build:
+- Vulkan x64 SHA256 c5cdc4f4394f8cc828c6dae2dbc602b84a7c81674ca97d032518cff74cf36e1c
+- CPU x64 SHA256 5ee309ae05c8a21d55aa810e5dea97b9b6dc8f554d1b028f2044fec06cfccad3
