@@ -14,6 +14,8 @@
   страницы до нижнего края в режиме «По ширине».
 - Feature patch v1.3.0 добавляет отдельное саммари PDF/DOCX/XLSX/PPTX/ODT/RTF
   и текстовых документов, экспорт результата OCR в DOCX и LAN-доступ на 8080.
+- GPU placement patch v1.3.1 обнаруживает конфликт нумерации CUDA/Vulkan и
+  гарантированно размещает OCR и Qwen на разных физических T4.
 
 Проверено на Windows: полный OCR-проход, searchable PDF, summary PDF, Vulkan,
 CPU fallback и восстановление моделей из старых Docker-образов с совпадением

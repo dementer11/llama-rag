@@ -17,6 +17,7 @@ MODEL_REVISION = os.getenv(
     "OCR_MODEL_REVISION", "07dea832e22aefee32ad281d4b80551282e1c168"
 ).strip()
 DEVICE = os.getenv("OCR_DEVICE", "cuda:0").strip()
+PHYSICAL_GPU_INDEX = os.getenv("OCR_PHYSICAL_GPU_INDEX", "0").strip()
 MODEL_DTYPE = os.getenv("OCR_MODEL_DTYPE", "float16").strip().lower()
 CUDA_MEMORY_LIMIT_MB = int(os.getenv("OCR_CUDA_MEMORY_LIMIT_MB", "0"))
 MAX_LENGTH = int(os.getenv("OCR_MAX_LENGTH", "8192"))

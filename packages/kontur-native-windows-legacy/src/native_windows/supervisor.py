@@ -49,6 +49,46 @@ def wait_health(url: str, seconds: int) -> bool:
     return False
 
 
+def query_gpu_memory_mib() -> dict[int, int]:
+    try:
+        result = subprocess.run(
+            [
+                "nvidia-smi.exe",
+                "--query-gpu=index,memory.used",
+                "--format=csv,noheader,nounits",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=20,
+            creationflags=CREATE_NO_WINDOW,
+        )
+    except Exception as exc:
+        log(f"Could not query GPU memory: {exc}")
+        return {}
+    memory: dict[int, int] = {}
+    for line in result.stdout.splitlines():
+        fields = [field.strip() for field in line.split(",")]
+        if len(fields) != 2:
+            continue
+        try:
+            memory[int(fields[0])] = int(fields[1])
+        except ValueError:
+            continue
+    return memory
+
+
+def detect_qwen_gpu(
+    before: dict[int, int], after: dict[int, int], llm_device: str
+) -> int | None:
+    if llm_device == "cpu" or not after:
+        return None
+    candidates = set(before) & set(after)
+    if candidates:
+        return max(candidates, key=lambda index: after[index] - before[index])
+    return max(after, key=after.get)
+
+
 def find_vulkan_devices() -> list[str]:
     executable = ROOT / "llama-vulkan" / "llama-server.exe"
     try:
@@ -72,7 +112,12 @@ def find_vulkan_devices() -> list[str]:
     return devices
 
 
-def environment(profile: str, llm_device: str) -> dict[str, str]:
+def environment(
+    profile: str,
+    llm_device: str,
+    ocr_gpu_index: int = 0,
+    qwen_gpu_index: int | None = None,
+) -> dict[str, str]:
     env = os.environ.copy()
     env.update(
         {
@@ -104,17 +149,21 @@ def environment(profile: str, llm_device: str) -> dict[str, str]:
             "SUMMARY_LLM_URL": "http://127.0.0.1:8000",
             "SUMMARY_LLM_MODEL": "Qwen_Qwen3.5-4B-Q5_K_M.gguf",
             "SUMMARY_LLM_DEVICE": llm_device,
+            "SUMMARY_LLM_PHYSICAL_GPU_INDEX": (
+                str(qwen_gpu_index) if qwen_gpu_index is not None else "cpu"
+            ),
             "SUMMARY_CHUNK_CHARS": "12000",
             "SUMMARY_FINAL_NOTES_CHARS": "8000",
             "SUMMARY_MAX_SOURCE_CHARS": "3000000",
             "SUMMARY_FONT_PATH": r"C:\Windows\Fonts\arial.ttf",
             "SUMMARY_BOLD_FONT_PATH": r"C:\Windows\Fonts\arialbd.ttf",
+            "OCR_PHYSICAL_GPU_INDEX": str(ocr_gpu_index),
         }
     )
     if profile == "gpu":
         env.update(
             {
-                "CUDA_VISIBLE_DEVICES": "0",
+                "CUDA_VISIBLE_DEVICES": str(ocr_gpu_index),
                 "PADDLE_DEVICE": "gpu:0",
                 "OCR_MODEL_DTYPE": "float16",
             }
@@ -218,6 +267,7 @@ def terminate(processes: list[subprocess.Popen]) -> None:
 
 def run_stack(profile: str) -> None:
     processes: list[subprocess.Popen] = []
+    gpu_memory_before = query_gpu_memory_mib()
     llama, llm_device = llama_command()
     env = environment(profile, llm_device)
     try:
@@ -236,6 +286,20 @@ def run_stack(profile: str) -> None:
             processes.append(start_process("llama-cpu-fallback", llama, env))
             if not wait_health("http://127.0.0.1:8000/health", 300):
                 raise RuntimeError("Qwen CPU fallback server did not become ready")
+        gpu_memory_after = query_gpu_memory_mib()
+        qwen_gpu_index = detect_qwen_gpu(
+            gpu_memory_before, gpu_memory_after, llm_device
+        )
+        gpu_indices = sorted(gpu_memory_after or gpu_memory_before)
+        ocr_gpu_index = next(
+            (index for index in gpu_indices if index != qwen_gpu_index), 0
+        )
+        env = environment(profile, llm_device, ocr_gpu_index, qwen_gpu_index)
+        log(
+            "GPU placement: "
+            f"Qwen={llm_device}/physical-{qwen_gpu_index}; "
+            f"OCR=CUDA physical-{ocr_gpu_index} as logical gpu:0"
+        )
         processes.append(
             start_process(
                 "summary",

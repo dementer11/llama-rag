@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#10100f" />
     <meta name="description" content="Автономное распознавание PDF с PaddleOCR-VL 1.6 и локальное саммари" />
     <title>Контур OCR — PDF в поисковый PDF</title>
-    <link rel="stylesheet" href="/assets/styles.css?v=1.3.0" />
+    <link rel="stylesheet" href="/assets/styles.css?v=1.3.1" />
   </head>
   <body>
     <div class="noise" aria-hidden="true"></div>
@@ -161,7 +161,7 @@
         <div class="summary-card" id="summary-card" hidden>
           <div class="summary-head">
             <div>
-              <span>PDF SUMMARY · GPU 1</span>
+              <span id="summary-device-label">PDF SUMMARY · GPU —</span>
               <h3 id="summary-stage">Подготовка саммари</h3>
             </div>
             <b><span id="summary-progress">0</span>%</b>
@@ -184,7 +184,7 @@
       <section class="workspace document-summary-workspace" id="document-summary-workspace" hidden>
         <div class="job-head">
           <div>
-            <div class="eyebrow"><span>GPU 1</span> ОТДЕЛЬНОЕ САММАРИ</div>
+            <div class="eyebrow"><span id="document-summary-gpu">GPU —</span> ОТДЕЛЬНОЕ САММАРИ</div>
             <h2 id="document-summary-name">document.docx</h2>
           </div>
           <div class="job-actions">
@@ -218,6 +218,6 @@
     </footer>
 
     <div class="toast" id="toast" hidden></div>
-    <script src="/assets/app.js?v=1.3.0" defer></script>
+    <script src="/assets/app.js?v=1.3.1" defer></script>
   </body>
 </html>

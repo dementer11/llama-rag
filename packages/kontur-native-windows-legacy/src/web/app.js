@@ -56,8 +56,17 @@ async function checkSystem() {
     const health = await response.json();
     wrapper.className = "system-state ready";
     const summaryReady = health.summary && health.summary.model_state === "ready";
-    const mode = health.engine === "mock" ? "Демо-режим готов" : `GPU 0 OCR · GPU 1 ${summaryReady ? "SUMMARY" : "загрузка"}`;
+    const ocrGpu = health.physical_gpu_index ?? "—";
+    const summaryGpu = health.summary && health.summary.physical_gpu_index != null
+      ? health.summary.physical_gpu_index
+      : "—";
+    const summaryDevice = summaryGpu === "cpu" ? "CPU" : `GPU ${summaryGpu}`;
+    const mode = health.engine === "mock"
+      ? "Демо-режим готов"
+      : `GPU ${ocrGpu} OCR · ${summaryDevice} ${summaryReady ? "SUMMARY" : "загрузка"}`;
     $("#system-label").textContent = mode;
+    $("#summary-device-label").textContent = `PDF SUMMARY · ${summaryDevice}`;
+    $("#document-summary-gpu").textContent = summaryDevice;
   } catch {
     wrapper.className = "system-state error";
     $("#system-label").textContent = "Сервис недоступен";

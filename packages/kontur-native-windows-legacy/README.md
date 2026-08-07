@@ -64,9 +64,21 @@ Python/PyTorch runtime, а Qwen3.5-4B Q5_K_M — через нативный lla
 Старые бинарные форматы DOC, XLS и PPT необходимо предварительно сохранить в
 современном формате DOCX, XLSX или PPTX.
 
+## GPU placement patch v1.3.1
+
+Для систем, где CUDA `gpu:0` и Vulkan `Vulkan1` указывают на одну физическую
+GRID T4, скачайте `INSTALL-GPU-PLACEMENT-PATCH.cmd`,
+`INSTALL-GPU-PLACEMENT-PATCH.ps1`, `kontur-gpu-placement-patch-v1.3.1.zip` и
+`GPU-PLACEMENT-PATCH.SHA256` в одну папку и запустите CMD-файл.
+
+Supervisor измеряет память каждой физической GPU до и после загрузки Qwen и
+запускает PaddleOCR на другой карте через `CUDA_VISIBLE_DEVICES`. После старта
+установщик проверяет, что OCR и Summary получили разные физические номера GPU.
+Веб-интерфейс и health API показывают фактическое размещение.
+
 ## Состав профилей
 
-- `GPU`: OCR на первой T4; Qwen на второй T4 через Vulkan.
+- `GPU`: OCR и Qwen автоматически разводятся по двум разным T4.
 - `SAFE`: OCR на CPU; Qwen через Vulkan с автоматическим переходом на CPU.
 
 ## Размер

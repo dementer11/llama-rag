@@ -8,7 +8,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from .config import DATA_DIR, LLM_DEVICE, LLM_MODEL, ensure_directories
+from .config import (
+    DATA_DIR,
+    LLM_DEVICE,
+    LLM_MODEL,
+    LLM_PHYSICAL_GPU_INDEX,
+    ensure_directories,
+)
 from .llm import health as llm_health
 from .pipeline import process_summary
 from .store import store, utc_now
@@ -56,7 +62,16 @@ def require_job(ocr_job_id: str) -> dict:
 @app.get("/api/health")
 async def health() -> dict:
     llm = llm_health()
-    return {"status": "ok", "model_state": llm["status"], "model": LLM_MODEL.removesuffix(".gguf"), "device": LLM_DEVICE, "queue": work_queue.qsize(), "llm": llm, "offline": True}
+    return {
+        "status": "ok",
+        "model_state": llm["status"],
+        "model": LLM_MODEL.removesuffix(".gguf"),
+        "device": LLM_DEVICE,
+        "physical_gpu_index": LLM_PHYSICAL_GPU_INDEX,
+        "queue": work_queue.qsize(),
+        "llm": llm,
+        "offline": True,
+    }
 
 
 @app.post("/api/summaries", status_code=202)
