@@ -67,5 +67,9 @@ foreach ($name in @("install-update-patch.ps1", "INSTALL-UPDATE-PATCH.cmd", "UPD
 }
 Copy-Item -LiteralPath (Join-Path $ProjectRoot "RELEASE-NOTES.md") -Destination (Join-Path $Output "RELEASE-NOTES.md") -Force
 
+$Bundle = Join-Path $Output "kontur-doc-update-v$Version-bundle.zip"
+$bundleFiles = @(Get-ChildItem -LiteralPath $Output -File | Sort-Object Name | ForEach-Object FullName)
+Compress-Archive -LiteralPath $bundleFiles -DestinationPath $Bundle -CompressionLevel Optimal -Force
+
 Write-Host "Update patch ready: $Output" -ForegroundColor Green
 Get-ChildItem -LiteralPath $Output -File | Select-Object Name, Length
