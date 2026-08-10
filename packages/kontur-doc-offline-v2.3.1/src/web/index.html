@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <meta name="description" content="Контур.DOC — локальное распознавание и интеллектуальный обзор документов" />
+  <title>Контур.DOC — документы внутри вашего контура</title>
+  <link rel="stylesheet" href="/assets/styles.css?v=2.3.0" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Контур.DOC — на главную">
+      <span class="brand-mark" aria-hidden="true"><i></i><b>К</b></span>
+      <span class="brand-name"><b>Контур<span>.DOC</span></b><small>интеллектуальная обработка документов</small></span>
+    </a>
+    <div class="topbar-actions">
+      <a class="diagnostics-link" href="/debug">Диагностика</a>
+      <div class="system-state" id="system-state"><i></i><span id="system-label">Проверяем готовность…</span></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="landing" id="landing">
+      <aside class="command-rail">
+        <div class="rail-heading">
+          <span>РАБОЧАЯ ОБЛАСТЬ</span>
+          <h2>Документы</h2>
+        </div>
+
+        <div class="service-tabs" role="tablist" aria-label="Режим обработки">
+          <button id="mode-ocr" class="active" type="button" role="tab"><b>01</b><span>Распознать PDF<small>PDF с поиском и Word</small></span></button>
+          <button id="mode-summary" type="button" role="tab"><b>02</b><span>Подготовить обзор<small>PDF, Word и другие форматы</small></span></button>
+        </div>
+
+        <div class="rail-meta">
+          <span>РЕЗУЛЬТАТЫ</span>
+          <ul><li>PDF с поиском</li><li>Документ Word</li><li>Аналитический обзор</li></ul>
+        </div>
+        <div class="privacy-note"><i></i><span>Закрытый контур<br />без внешних API</span></div>
+      </aside>
+
+      <section class="main-console">
+        <div class="intro">
+          <div class="eyebrow"><span>КОНТУР.DOC</span> / НОВАЯ ОБРАБОТКА</div>
+          <h1 id="hero-title">Работа с документами.<br /><em>Без лишнего.</em></h1>
+          <p id="hero-lede">Распознавайте PDF и получайте структурированный обзор — без облака и передачи данных за пределы вашей сети.</p>
+        </div>
+
+        <div class="action-panel">
+          <div class="panel-topline"><span>Перетащите файл или выберите его вручную</span><b>LOCAL / SECURE</b></div>
+          <div class="upload-card" id="dropzone" tabindex="0" role="button" aria-label="Загрузить PDF для распознавания">
+            <input id="file-input" type="file" hidden accept=".pdf,.docx,.xlsx,.pptx,.odt,.rtf,.txt,.md,.csv,.tsv,.json,.xml,.html,.htm,.log,.eml" />
+            <div class="upload-icon" aria-hidden="true"><span>＋</span></div>
+            <div class="upload-copy">
+              <h2 class="drop-title">Перетащите файл сюда</h2>
+              <p class="drop-subtitle">PDF для распознавания · документы Word для обзора</p>
+            </div>
+            <button class="primary" id="choose-file" type="button">Выбрать документ <span>↗</span></button>
+            <small>До 200 МБ · файл остаётся на сервере</small>
+          </div>
+
+          <div class="panel-footer">
+            <button class="settings-toggle" id="settings-toggle" type="button" aria-expanded="false">
+              <span class="settings-label">Параметры распознавания</span><span>＋</span>
+            </button>
+            <p class="ai-disclaimer">Обзор содержит фоновую пометку о машинном пересказе.</p>
+          </div>
+          <div class="settings-panel" id="settings-panel" hidden>
+            <label>Качество изображения
+              <select id="dpi"><option value="120">Быстро · 120 DPI</option><option value="144" selected>Оптимально · 144 DPI</option><option value="168">Точно · 168 DPI</option><option value="200">Максимум · 200 DPI</option></select>
+            </label>
+            <label class="check"><input id="make-summary" type="checkbox" checked /><span>После распознавания подготовить обзор</span></label>
+          </div>
+        </div>
+
+        <aside class="mail-card">
+          <div class="mail-copy"><span class="mail-kicker">ПОЧТОВЫЙ ШЛЮЗ</span><p>Можно просто отправить документ письмом</p></div>
+          <div class="mail-address"><span>Адрес приёма</span><button id="mail-address" type="button">documents@documentum.local</button></div>
+          <div class="mail-status" id="mail-status"><i></i><span>Проверяем почту…</span></div>
+        </aside>
+      </section>
+    </section>
+
+    <section class="workspace" id="workspace" hidden>
+      <div class="job-head">
+        <div><span class="eyebrow" id="job-index">0 СТР.</span><h2 id="job-name">document.pdf</h2></div>
+        <button class="ghost" id="new-job" type="button">Новый документ</button>
+      </div>
+      <div class="progress-row"><span id="stage">Подготовка</span><b><span id="progress-value">0</span>%</b></div>
+      <div class="progress-track"><i id="progress-bar"></i></div>
+      <button class="cancel" id="cancel-job" type="button">Отменить обработку</button>
+
+      <div class="work-grid">
+        <nav class="page-rail" id="page-list" aria-label="Страницы документа"></nav>
+        <section class="document-stage">
+          <div class="stage-toolbar"><span id="page-label">СТРАНИЦА 01 / 01</span><div class="view-controls"><button id="view-fit" type="button">Вся страница</button><button id="view-width" type="button">По ширине</button></div></div>
+          <div class="paper-stage" id="paper-stage"><img id="page-image" alt="Страница документа" hidden /><div class="page-placeholder" id="page-placeholder"><span></span><p>Предпросмотр появится после подготовки страницы</p></div></div>
+        </section>
+        <aside class="recognition-panel">
+          <div class="panel-head"><div><span>Распознанный текст</span><b id="block-count">0 блоков</b></div></div>
+          <div class="recognized-text" id="recognized-text"></div>
+        </aside>
+      </div>
+
+      <section class="result-card" id="result-card" hidden>
+        <div class="result-seal" aria-hidden="true">✓</div>
+        <div class="result-copy"><span>Готово</span><h3>Документ распознан</h3><p id="result-stats"></p></div>
+        <div class="download-group"><b>Результаты распознавания</b><div><a class="primary" id="download-pdf" download>PDF с поиском</a><a id="download-docx" download>Word</a><a id="download-md" download>Markdown</a><a id="download-json" download>JSON</a></div></div>
+      </section>
+      <section class="error-card" id="error-card" hidden><h3>Обработка остановлена</h3><p id="error-text"></p></section>
+
+      <section class="summary-card" id="summary-card" hidden>
+        <div class="summary-progress-ring"><span id="summary-progress">0</span><small>%</small></div>
+        <div class="summary-copy"><span>Аналитический обзор</span><h3 id="summary-stage">Подготовка обзора</h3><p id="summary-detail"></p><div class="progress-track"><i id="summary-bar"></i></div></div>
+        <button class="primary" id="start-summary" type="button">Подготовить обзор</button>
+        <button class="cancel" id="cancel-summary" type="button">Отменить</button>
+        <div class="download-group" id="summary-actions" hidden><b>Скачать обзор</b><div><a class="primary" id="download-summary-pdf" download>PDF</a><a id="download-summary-docx" download>Word</a><a id="download-summary-md" download>Markdown</a><a id="download-summary-json" download>JSON</a></div></div>
+      </section>
+    </section>
+
+    <section class="document-summary-workspace" id="document-summary-workspace" hidden>
+      <div class="job-head"><div><span class="eyebrow">АНАЛИТИЧЕСКИЙ ОБЗОР</span><h2 id="document-summary-name">document.docx</h2></div><button class="ghost" id="new-document-summary" type="button">Новый документ</button></div>
+      <section class="summary-card standalone-summary-card" id="document-summary-card">
+        <div class="summary-progress-ring"><span id="document-summary-progress">0</span><small>%</small></div>
+        <div class="summary-copy"><span>Анализ документа</span><h3 id="document-summary-stage">Читаем документ</h3><p id="document-summary-detail"></p><div class="progress-track"><i id="document-summary-bar"></i></div></div>
+        <button class="cancel" id="cancel-document-summary" type="button">Отменить</button>
+        <div class="download-group" id="document-summary-actions" hidden><b>Скачать обзор</b><div><a class="primary" id="download-document-summary-pdf" download>PDF</a><a id="download-document-summary-docx" download>Word</a><a id="download-document-summary-md" download>Markdown</a><a id="download-document-summary-json" download>JSON</a></div></div>
+      </section>
+      <p class="watermark-legend">В файлы PDF и Word добавлено фоновое предупреждение о машинном пересказе.</p>
+    </section>
+  </main>
+
+  <footer><span>Контур<span>.DOC</span></span><span>Распознавание и анализ документов внутри вашей сети</span><a href="/debug">Состояние системы</a></footer>
+  <div class="toast" id="toast" hidden></div>
+  <script src="/assets/app.js?v=2.3.0"></script>
+</body>
+</html>

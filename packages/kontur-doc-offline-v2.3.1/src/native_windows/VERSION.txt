@@ -1,0 +1,6 @@
+Контур.DOC 2.3.1
+Target: Windows 10 21H1/21H2 x64 / 2 x NVIDIA GRID T4-16Q 16 GB / driver 461.09
+PaddleOCR-VL-1.6: CUDA FP16, eager attention, physical T4 #0
+Qwen3.5-4B-Q5_K_M: llama.cpp Vulkan, flash-attn off, physical T4 #1
+Python 3.10.11 / PyTorch 2.7.1+cu118 / CUDA 11.x compatibility / llama.cpp b10299
+OCR PDF/DOCX / Обзор PDF/DOCX / SMTP-шлюз

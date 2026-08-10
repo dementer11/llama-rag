@@ -1,0 +1,4 @@
+Kontur Native OCR + PDF Summary 1.0.0
+PaddleOCR-VL-1.6 / Qwen3.5-4B-Q5_K_M
+Windows 10 21H1+ x64 / legacy NVIDIA GRID 461.09 / CUDA 11.x compatibility
+Python 3.10.11 / PyTorch 2.7.1+cu118 / llama.cpp b10299
