@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.runtime/
+tmp/
+
+build/
+dist/
+*.tar
+*.tar.part-*
+*.zip
+
+.venv/
+venv/

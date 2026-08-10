@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Контур.DOC — диагностика</title>
+  <link rel="stylesheet" href="/assets/debug.css?v=2.3.0" />
+</head>
+<body>
+  <header>
+    <div><a id="main-link" href="http://127.0.0.1:8080/">← Контур.DOC</a><h1>Диагностика</h1><p>Фактическое состояние оборудования и процессов</p></div>
+    <div class="live"><i></i><span id="connection">Подключение…</span><small>обновление каждые 2 секунды</small></div>
+  </header>
+  <main>
+    <section id="alerts"></section>
+    <section><div class="section-head"><h2>Сервисы</h2><span id="generated"></span></div><div class="grid services" id="services"></div></section>
+    <section class="gpu-section"><div class="section-head"><h2>Видеокарты и вычислительные блоки</h2><span id="gpu-error"></span></div><div class="grid gpus" id="gpus"></div><div class="telemetry-grid" id="gpu-telemetry"></div><div class="table-card"><h3>Компоненты и процессы в памяти GPU</h3><div class="scroll"><table><thead><tr><th>GPU</th><th>Компонент</th><th>PID</th><th>Тип</th><th>CUDA / SM</th><th>Память</th><th>NVENC</th><th>NVDEC</th><th>VRAM</th><th>Процесс</th></tr></thead><tbody id="gpu-processes"></tbody></table></div></div></section>
+    <section><div class="section-head"><h2>Система</h2></div><div class="grid system" id="system"></div></section>
+    <section><div class="section-head"><h2>Очередь и последние задания</h2></div><div class="table-card"><div class="scroll"><table><thead><tr><th>Документ</th><th>Состояние</th><th>Этап</th><th>Прогресс</th><th>Страницы</th><th>Время</th><th>Ошибка</th></tr></thead><tbody id="jobs"></tbody></table></div></div></section>
+    <section><div class="section-head"><h2>Процессы сервиса</h2></div><div class="table-card"><div class="scroll"><table><thead><tr><th>PID</th><th>Имя</th><th>Состояние</th><th>CPU</th><th>RAM</th><th>Потоки</th><th>Запущен</th></tr></thead><tbody id="processes"></tbody></table></div></div><div class="table-card"><h3>Крупнейшие процессы по памяти</h3><div class="scroll"><table><thead><tr><th>PID</th><th>Процесс</th><th>RAM</th></tr></thead><tbody id="top-processes"></tbody></table></div></div></section>
+    <section><div class="section-head"><h2>Параметры запуска</h2></div><div class="env" id="environment"></div></section>
+    <section><div class="section-head"><h2>Журналы</h2><span>последние 120 строк каждого файла</span></div><div id="logs"></div></section>
+    <section><details class="raw"><summary>Полный снимок JSON</summary><div class="raw-actions"><button id="copy-json">Скопировать</button></div><pre id="raw-json"></pre></details></section>
+  </main>
+  <script src="/assets/debug.js?v=2.3.0"></script>
+</body>
+</html>
